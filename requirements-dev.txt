@@ -1,0 +1,7 @@
+astor
+pytest
+pytest-cov
+black
+pre-commit
+flake8
+flake8-black
