@@ -197,27 +197,46 @@ def fstringify(
         return 0
 
 
-def _resolve_files(files_or_paths, excluded_files_or_paths) -> List[str]:
+def _resolve_files(files_or_paths, excluded_files_or_paths) ->List[str]:
     """Resolve relative paths and directory names into a list of absolute paths to python files."""
-
-    files = []
-    _blacklist = blacklist.copy()
-    if excluded_files_or_paths is not None:
-        _blacklist.update(set(excluded_files_or_paths))
-
+    
+    if excluded_files_or_paths is None:
+        excluded_files_or_paths = []
+    
+    # Convert excluded paths to absolute paths for comparison
+    excluded_abs_paths = set()
+    for excluded in excluded_files_or_paths:
+        excluded_abs_paths.add(os.path.abspath(excluded))
+    
+    python_files = []
+    
     for file_or_path in files_or_paths:
-
         abs_path = os.path.abspath(file_or_path)
-
-        if not os.path.exists(abs_path):
-            print(f"`{file_or_path}` not found")
-            sys.exit(1)
-
-        if os.path.isdir(abs_path):
-            for folder, filename in astor.code_to_ast.find_py_files(abs_path):
-                files.append(os.path.join(folder, filename))
-        else:
-            files.append(abs_path)
-
-    files = [f for f in files if all(b not in f for b in _blacklist)]
-    return files
+        
+        # Skip if this path is in the excluded list
+        if abs_path in excluded_abs_paths:
+            continue
+            
+        if os.path.isfile(abs_path):
+            # If it's a file, check if it's a Python file and not excluded
+            if abs_path.endswith('.py'):
+                python_files.append(abs_path)
+        elif os.path.isdir(abs_path):
+            # If it's a directory, walk through it
+            for root, dirs, files in os.walk(abs_path):
+                # Remove blacklisted directories from dirs to avoid walking into them
+                dirs[:] = [d for d in dirs if d not in blacklist]
+                
+                # Check if current directory should be excluded
+                current_dir_abs = os.path.abspath(root)
+                if current_dir_abs in excluded_abs_paths:
+                    continue
+                
+                # Add Python files from this directory
+                for file in files:
+                    if file.endswith('.py'):
+                        file_abs_path = os.path.abspath(os.path.join(root, file))
+                        if file_abs_path not in excluded_abs_paths:
+                            python_files.append(file_abs_path)
+    
+    return python_files
