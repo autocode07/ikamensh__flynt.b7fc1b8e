@@ -143,6 +143,7 @@ class Chunk:
             return self.percent_append(t)
 
     @property
+    @property
     def is_parseable(self):
         if len(self.tokens) < 1:
             return False
